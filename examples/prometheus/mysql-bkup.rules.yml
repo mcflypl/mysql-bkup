@@ -1,0 +1,69 @@
+# Alerting rules for mysql-bkup running as a daemon with METRICS_ADDR set.
+# The job name must match the scrape job (see docs/how-tos/monitoring.md).
+groups:
+  - name: mysql-bkup
+    rules:
+      - alert: MysqlBkupDown
+        expr: up{job="mysql-bkup"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "mysql-bkup on {{ $labels.instance }} is not scraped"
+
+      - alert: MysqlBkupBackupFailed
+        expr: bkup_last_status == 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "Last backup of {{ $labels.target }} failed"
+          description: "See the container logs of {{ $labels.instance }}; the daemon retries on the next scheduled run."
+
+      # Two schedule periods plus 10 minutes without a successful backup.
+      - alert: MysqlBkupBackupTooOld
+        expr: |
+          (time() - bkup_last_success_timestamp_seconds)
+            > on (instance, job) group_left ()
+          (2 * bkup_schedule_interval_seconds + 600)
+        labels:
+          severity: critical
+        annotations:
+          summary: "No successful backup of {{ $labels.target }} for {{ $value | humanizeDuration }}"
+
+      - alert: MysqlBkupBackupStuck
+        expr: bkup_in_progress == 1
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Backup of {{ $labels.target }} has been running for over an hour"
+
+      - alert: MysqlBkupRunsSkipped
+        expr: increase(bkup_skipped_runs_total[2h]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Scheduled backups on {{ $labels.instance }} are skipped because the previous run is still going"
+          description: "A dump takes longer than the schedule period; the effective backup interval is longer than configured."
+
+      - alert: MysqlBkupDurationGrowing
+        expr: bkup_last_duration_seconds > on (instance, job) group_left () (0.5 * bkup_schedule_interval_seconds)
+        for: 2h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Backup of {{ $labels.target }} takes over half of the schedule period ({{ $value | humanizeDuration }})"
+
+      - alert: MysqlBkupRetentionFailing
+        expr: increase(bkup_retention_failures_total[1h]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Retention of {{ $labels.target }} failed; old backups are piling up"
+
+      - alert: MysqlBkupCopyFailing
+        expr: increase(bkup_copy_failures_total[1h]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Copies to the extra storage {{ $labels.storage }} fail"

@@ -107,6 +107,7 @@ Run `mysql-bkup config` to see the resolved configuration and where each value c
 |---|---|---|---|---|
 | `BACKUP_RETENTION_DAYS` |  | `0` |  | Delete backups older than N days (0 = keep) |
 | `BACKUP_RETENTION_COUNT` |  | `0` |  | Keep only the newest N backups (0 = no limit) |
+| `BACKUP_RETENTION_POLICY` |  |  |  | Tiered retention, e.g. 30d:all,1y:daily,forever:monthly (ages h/d/w/m/y; grains all, hourly, daily, weekly, monthly, yearly); replaces DAYS and COUNT |
 | `BACKUP_RETENTION_ALLOW_ROOT` |  |  |  | Allow pattern-based retention at the storage root (index disabled) |
 | `BACKUP_RETENTION_ADOPT_LEGACY` |  |  |  | Import pre-index backups matching this tool's naming into the index |
 | `BACKUP_INDEX` |  | `true` |  | Keep the backup index file and per-backup .meta.json sidecars |

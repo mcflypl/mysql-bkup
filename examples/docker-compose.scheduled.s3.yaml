@@ -24,6 +24,14 @@ services:
       - AWS_FORCE_PATH_STYLE=true # true for S3 alternative such as Minio
       # See: https://jkaninda.github.io/mysql-bkup/reference/#predefined-schedules
       - BACKUP_CRON_EXPRESSION=@daily #@every 5m|@weekly | @monthly |0 1 * * *
+      # Keep every backup for a week, then one per week for a year, then one per month.
+      # See: https://jkaninda.github.io/mysql-bkup/how-tos/retention/
+      - BACKUP_RETENTION_POLICY=7d:all,1y:weekly,forever:monthly
+      # Days, weeks and months of the retention policy follow this time zone.
+      - TZ=Europe/Paris
+      # Prometheus /metrics and /healthz for the scheduler.
+      # See: https://jkaninda.github.io/mysql-bkup/how-tos/monitoring/
+      - METRICS_ADDR=:9090
       # mysql-bkup container must be connected to the same network with your database
     networks:
       - web

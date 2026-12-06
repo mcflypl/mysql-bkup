@@ -17,9 +17,9 @@ Documentation: <https://jkaninda.github.io/mysql-bkup>
 - **Storage:** local, Amazon S3 and S3-compatible (MinIO, Wasabi, R2, ...), Google Cloud Storage, Azure Blob, SFTP, FTP/FTPS. Extra copies to more storages from the config file.
 - **Encryption:** GPG (passphrase or public key, the default and compatible with 1.x) or [age](https://age-encryption.org) (recipients or passphrase). Encryption fails closed: a configured key that cannot be loaded is an error, never a silent plaintext upload.
 - **Compression:** gzip (default, parallel) or zstd; restore detects the format.
-- **Backup index and safe retention:** every storage folder has an index (`mysql-bkup-metadata.json`) and a `.meta.json` sidecar per backup with its sha256. Retention by age and/or count only deletes backups the index knows, and always keeps the newest one.
+- **Backup index and safe retention:** every storage folder has an index (`mysql-bkup-metadata.json`) and a `.meta.json` sidecar per backup with its sha256. Retention by age and/or count, or by age tiers (`30d:all,1y:daily,forever:monthly`), only deletes backups the index knows, and always keeps the newest one.
 - **Commands:** `backup`, `restore`, `migrate`, `verify`, `list`, `delete`, `prune`, `reconcile`, `config`, `health`.
-- **Scheduling:** cron expressions (5 or 6 fields, `@daily`, `@every 6h`), no overlapping runs, clean shutdown on SIGTERM, Prometheus metrics, Docker `HEALTHCHECK`.
+- **Scheduling:** cron expressions (5 or 6 fields, `@daily`, `@every 6h`), no overlapping runs, clean shutdown on SIGTERM, Prometheus metrics with alerting rules and a Grafana dashboard ([monitoring](docs/how-tos/monitoring.md)), Docker `HEALTHCHECK`.
 - **Notifications:** email, Telegram, Slack, Discord, ntfy, generic webhooks (HMAC-signed), healthchecks.io-style pings.
 - **Security:** no shell anywhere; database passwords go to the client tools through a 0600 option file in a private directory (never on the command line), and every secret can be read from `<NAME>_FILE` (Docker/Kubernetes secrets).
 - **Multi-arch image:** `amd64`, `arm64`, `arm/v7` (see [Client tools](#client-tools)).
@@ -160,6 +160,7 @@ jkaninda/mysql-bkup backup -d shop --storage gcs --path mysql
 Each storage folder holds an index file (`BACKUP_INDEX_NAME`, default `{tool}-metadata.json`; placeholders `{tool}`, `{engine}` (always `mysql`), `{name}`, `{db}`) and one `<backup>.meta.json` sidecar per backup. `list`, `delete`, `prune` and retention work from the index, so mysql-bkup only ever deletes files it created itself, and several instances can share a folder with different index names.
 
 - `BACKUP_RETENTION_DAYS=N` deletes backups older than N days, `BACKUP_RETENTION_COUNT=N` keeps the newest N. The newest successful backup is always kept.
+- `BACKUP_RETENTION_POLICY` thins backups out with age instead, e.g. `30d:all,1y:daily,forever:monthly` keeps everything for 30 days, then the last backup of each day for a year, then of each month. `prune --dry-run` shows what each tier keeps. See [retention policies](docs/how-tos/retention.md).
 - Backups made before the index existed (1.x) are never deleted, unless `BACKUP_RETENTION_ADOPT_LEGACY=true` imports them.
 - `BACKUP_INDEX=false` turns the index off; retention then only matches this tool's file names directly in the folder.
 
@@ -283,6 +284,7 @@ Generated with `mysql-bkup config --env-docs`. Every secret also accepts `<NAME>
 |---|---|---|---|---|
 | `BACKUP_RETENTION_DAYS` |  | `0` |  | Delete backups older than N days (0 = keep) |
 | `BACKUP_RETENTION_COUNT` |  | `0` |  | Keep only the newest N backups (0 = no limit) |
+| `BACKUP_RETENTION_POLICY` |  |  |  | Tiered retention, e.g. 30d:all,1y:daily,forever:monthly (ages h/d/w/m/y; grains all, hourly, daily, weekly, monthly, yearly); replaces DAYS and COUNT |
 | `BACKUP_RETENTION_ALLOW_ROOT` |  |  |  | Allow pattern-based retention at the storage root (index disabled) |
 | `BACKUP_RETENTION_ADOPT_LEGACY` |  |  |  | Import pre-index backups matching this tool's naming into the index |
 | `BACKUP_INDEX` |  | `true` |  | Keep the backup index file and per-backup .meta.json sidecars |
