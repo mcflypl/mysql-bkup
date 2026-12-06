@@ -100,3 +100,5 @@ require (
 	gopkg.in/mail.v2 v2.3.1 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
+
+replace github.com/jkaninda/bkupkit => github.com/mcflypl/bkupkit v0.0.2-mcfly.1
